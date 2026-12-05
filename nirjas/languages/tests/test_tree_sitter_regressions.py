@@ -306,3 +306,93 @@ class TreeSitterRegressionTest(unittest.TestCase):
                     2,
                 )
                 self.assertEqual(scan_output["metadata"]["sloc"], 1)
+
+    def test_trailing_comments_are_not_grouped_with_neighbours(self):
+        """A comment that follows code is its own comment, never part of a block.
+
+        Grouping looks only at line numbers unless it is told which comments
+        share their line with code, so trailing comments on adjacent lines used
+        to be merged with each other and with full-line comments around them.
+        """
+
+        cases = {
+            "trailing_only": (
+                "{code1}{c} one\n{code2}{c} two\n",
+                [(1, "one"), (2, "two")],
+                [],
+            ),
+            "full_line_then_trailing": (
+                "{c} explains\n{code1}{c} one\n",
+                [(1, "explains"), (2, "one")],
+                [],
+            ),
+            "trailing_then_full_line": (
+                "{code1}{c} one\n{c} explains\n",
+                [(1, "one"), (2, "explains")],
+                [],
+            ),
+            "trailing_splits_block": (
+                "{c} a\n{c} b\n{code1}{c} t\n{c} c\n{c} d\n",
+                [(3, "t")],
+                [(1, 2, " a b"), (4, 5, " c d")],
+            ),
+            "full_line_block": (
+                "{c} a\n{c} b\n{c} c\n",
+                [],
+                [(1, 3, " a b c")],
+            ),
+            "indented_full_line_block": (
+                "{code1}\n    {c} a\n\t{c} b\n",
+                [],
+                [(2, 3, " a b")],
+            ),
+        }
+        languages = [
+            ("java", ".java", "//", "int x = 1; ", "int y = 2; "),
+            ("python", ".py", "#", "x = 1  ", "y = 2  "),
+            ("shell", ".sh", "#", "x=1 ", "y=2 "),
+            ("c", ".c", "//", "int x = 1; ", "int y = 2; "),
+        ]
+
+        for module_name, suffix, marker, code1, code2 in languages:
+            module = importlib.import_module(f"nirjas.languages.{module_name}")
+            extractor = getattr(module, f"{module_name}Extractor")
+            for case_name, (template, singles, groups) in cases.items():
+                with self.subTest(language=module_name, case=case_name):
+                    content = template.format(c=marker, code1=code1, code2=code2)
+                    scan_output = self._extract_with_temp_file(
+                        suffix=suffix,
+                        content=content,
+                        extractor=extractor,
+                    )
+
+                    self.assertEqual(
+                        [
+                            (entry["line_number"], entry["comment"])
+                            for entry in scan_output["single_line_comment"]
+                        ],
+                        singles,
+                    )
+                    self.assertEqual(
+                        [
+                            (entry["start_line"], entry["end_line"], entry["comment"])
+                            for entry in scan_output["cont_single_line_comment"]
+                        ],
+                        groups,
+                    )
+
+    def test_full_line_comment_block_after_bom_still_groups(self):
+        scan_output = self._extract_with_temp_file(
+            suffix=".java",
+            content="\ufeff// a\n// b\n",
+            extractor=importlib.import_module("nirjas.languages.java").javaExtractor,
+        )
+
+        self.assertEqual(scan_output["single_line_comment"], [])
+        self.assertEqual(
+            [
+                (entry["start_line"], entry["end_line"])
+                for entry in scan_output["cont_single_line_comment"]
+            ],
+            [(1, 2)],
+        )

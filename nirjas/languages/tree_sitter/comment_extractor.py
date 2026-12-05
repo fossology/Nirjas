@@ -47,6 +47,7 @@ class _CommentRecord:
     end_line: int
     comment: str
     category: str
+    is_trailing: bool
 
 
 def extract_comments(syntax: LanguageConfig, file_path: str) -> ScanOutput:
@@ -64,7 +65,7 @@ def extract_comments(syntax: LanguageConfig, file_path: str) -> ScanOutput:
         get_handler(syntax.handler_name),
     )
 
-    records = [_span_to_record(span, syntax) for span in spans]
+    records = [_span_to_record(span, syntax, source_bytes) for span in spans]
     records.sort(key=lambda entry: (entry.start_line, entry.end_line, entry.category))
 
     single_line_comments = [record for record in records if record.category == "single"]
@@ -209,7 +210,20 @@ def _has_code_outside_comments(
     return False
 
 
-def _span_to_record(span: CommentSpan, syntax: LanguageConfig) -> _CommentRecord:
+def _is_trailing_comment(span: CommentSpan, source_bytes: bytes) -> bool:
+    """True when code precedes the comment on its first line."""
+
+    line_start = source_bytes.rfind(b"\n", 0, span.start_byte) + 1
+    if line_start == 0 and source_bytes.startswith(BOM_UTF8):
+        line_start = len(BOM_UTF8)
+    return bool(source_bytes[line_start:span.start_byte].strip())
+
+
+def _span_to_record(
+    span: CommentSpan,
+    syntax: LanguageConfig,
+    source_bytes: bytes,
+) -> _CommentRecord:
     category = _infer_comment_category(span, syntax)
     if span.is_documentation or category == "multi":
         clean_comment = _strip_multi_line_delimiters(
@@ -228,6 +242,7 @@ def _span_to_record(span: CommentSpan, syntax: LanguageConfig) -> _CommentRecord
         end_line=span.end_line,
         comment=clean_comment,
         category=category,
+        is_trailing=_is_trailing_comment(span, source_bytes),
     )
 
 
@@ -308,7 +323,11 @@ def _group_contiguous_single_line_comments(
 
     for comment in single_line_comments[1:]:
         previous = current_group[-1]
-        if comment.start_line == previous.start_line + 1:
+        if (
+            comment.start_line == previous.start_line + 1
+            and not comment.is_trailing
+            and not previous.is_trailing
+        ):
             current_group.append(comment)
             continue
 
