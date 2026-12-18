@@ -21,10 +21,14 @@ License along with this library; if not, write to the Free Software
 Foundation, Inc., 51 Franklin Street, Fifth Floor, Boston, MA  02110-1301  USA
 """
 
-from nirjas.output import ScanOutput, MultiLine
+from __future__ import annotations
+
+import os
+
+from nirjas.output import MultiLine, ScanOutput
 
 
-def textExtractor(file):
+def textExtractor(file: str) -> ScanOutput:
     """
     Extract comments from txt file.
     :param file: File to scan
@@ -32,25 +36,38 @@ def textExtractor(file):
     :return: Scan output
     :rtype: ScanOutput
     """
-    content = ""
-    total_lines, blank_lines = 0, 0
-    with open(file) as f:
+    lines: list[str] = []
+    total_lines = 0
+    blank_lines = 0
+    first_content_line: int | None = None
+    last_content_line = 0
+
+    with open(file, encoding="utf-8", errors="replace") as f:
         for line in f:
             total_lines += 1
-            line = line.strip()
-            content = content + line.replace("\n", " ")
-            if line == "":
+            if total_lines == 1:
+                line = line.lstrip("\ufeff")
+            stripped = line.strip()
+            if stripped == "":
                 blank_lines += 1
+            else:
+                if first_content_line is None:
+                    first_content_line = total_lines
+                last_content_line = total_lines
+                lines.append(stripped)
 
-    file = file.split("/")
+    content = " ".join(lines)
 
     output = ScanOutput()
-    output.filename = file[-1]
+    output.filename = os.path.basename(file)
     output.lang = "text"
     output.total_lines = total_lines
     output.total_lines_of_comments = total_lines - blank_lines
     output.blank_lines = blank_lines
 
-    output.multi_line_comment.append(MultiLine(1, total_lines, content))
+    if first_content_line is not None:
+        output.multi_line_comment.append(
+            MultiLine(first_content_line, last_content_line, content)
+        )
 
     return output
