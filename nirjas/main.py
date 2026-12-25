@@ -129,6 +129,7 @@ SOURCES = {
     "shell": shell.shellSource,
     "sql": sql.sqlSource,
     "swift": swift.swiftSource,
+    "text": text.textSource,
     "typescript": typescript.typescriptSource,
 }
 

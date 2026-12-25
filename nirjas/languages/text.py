@@ -54,3 +54,22 @@ def textExtractor(file):
     output.multi_line_comment.append(MultiLine(1, total_lines, content))
 
     return output
+
+
+def textSource(file, new_file: str):
+    """
+    Write non-comment source code for a plain-text file.
+    Plain-text files are treated entirely as comments/license text, so the
+    extracted source output file is empty.
+    :param file: Input file path
+    :type file: string
+    :param new_file: Output file path
+    :type new_file: string
+    :return: Path to the written output file
+    :rtype: string
+    """
+    with open(file, encoding="utf-8"):
+        pass
+    with open(new_file, "w", encoding="utf-8"):
+        pass
+    return new_file
