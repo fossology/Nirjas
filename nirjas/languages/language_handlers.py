@@ -67,6 +67,9 @@ class PythonHandler:
     _BLOCK_PARENT_KINDS = frozenset(
         {"function_definition", "async_function_definition", "class_definition"}
     )
+    # Newer tree-sitter-python grammars emit a dedicated ``docstring`` node
+    # for bare string statements; older ones emit ``string``.
+    _STRING_NODE_KINDS = frozenset({"string", "docstring"})
 
     def is_documentation_comment(
         self,
@@ -74,7 +77,7 @@ class PythonHandler:
         parent,
         source: str,
     ) -> bool | None:
-        if node.type != "string":
+        if node.type not in self._STRING_NODE_KINDS:
             return None
 
         if parent is None:

@@ -224,6 +224,33 @@ class CommentAccountingTest(unittest.TestCase):
         self.assertEqual(metadata["total_lines_of_comments"], 0)
         self.assertEqual(metadata["sloc"], 3)
 
+    def test_python_docstrings_are_comments(self):
+        """Only real docstrings count, whichever node kind the grammar emits.
+
+        Newer tree-sitter-python grammars parse bare string statements as
+        `docstring` instead of `string`.
+        """
+
+        source = (
+            '"""Module doc."""\n'
+            "import os\n"
+            '"""Not a docstring."""\n'
+            "\n"
+            "\n"
+            "def f():\n"
+            '    """Function doc."""\n'
+            '    x = """Not a doc."""\n'
+            "    return x\n"
+        )
+        scan_output = _scan(source, ".py", python.pythonExtractor)
+
+        comments = [
+            (item["start_line"], item["comment"])
+            for item in scan_output["multi_line_comment"]
+        ]
+        self.assertEqual(comments, [(1, "Module doc."), (7, "Function doc.")])
+        self.assertEqual(scan_output["metadata"]["total_lines_of_comments"], 2)
+
     def test_byte_order_mark_is_not_code(self):
         """A leading BOM is encoding metadata, not code on line 1."""
 
@@ -264,9 +291,10 @@ def _python_parser():
 def _require_string_node(source: str) -> tuple[Any, Any]:
     tree, _ = parse_file(_python_parser(), source)
     root = tree.root_node
-    found = _find_node(root, "string")
+    # Newer grammars emit "docstring" for bare string statements.
+    found = _find_node(root, "docstring") or _find_node(root, "string")
     if found is None:
-        raise AssertionError("expected a string node in parse tree")
+        raise AssertionError("expected a string or docstring node in parse tree")
     return found
 
 
