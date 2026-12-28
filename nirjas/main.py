@@ -129,6 +129,7 @@ SOURCES = {
     "shell": shell.shellSource,
     "sql": sql.sqlSource,
     "swift": swift.swiftSource,
+    "text": text.textSource,
     "typescript": typescript.typescriptSource,
 }
 
@@ -224,7 +225,10 @@ def inputfile_runner(inputfile, out_file):
     :type out_file: string
     """
     langname = nirjas_name_from_path(inputfile)
-    return SOURCES[langname](inputfile, out_file)
+    source = SOURCES.get(langname)
+    if source is None:
+        raise NotSupportedExtension(os.path.splitext(inputfile)[1])
+    return source(inputfile, out_file)
 
 
 if __name__ == "__main__":

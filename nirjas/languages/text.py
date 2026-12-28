@@ -54,3 +54,26 @@ def textExtractor(file):
     output.multi_line_comment.append(MultiLine(1, total_lines, content))
 
     return output
+
+def textSource(file, new_file: str):
+    """
+    Copy a plain text file to the source output unchanged.
+
+    A plain text file has no comment syntax, so there is nothing to strip and
+    the source is the file itself. The extractor keeps treating the whole file
+    as one comment block, which is what license and notice files are.
+
+    :param file: File to process
+    :type file: string
+    :param new_file: File to write the source to
+    :type new_file: string
+    :return: Path of the written file
+    :rtype: str
+    """
+    with open(file, encoding="utf-8", errors="replace") as source_file:
+        content = source_file.read()
+
+    with open(new_file, "w", encoding="utf-8") as out_file:
+        out_file.write(content)
+
+    return new_file
