@@ -136,8 +136,13 @@ SOURCES = {
 def run_and_print():
     """
     Call the run_cli() method and print results to stdout.
+
+    run_cli() returns None when it has already reported an error on
+    stderr, so printing that None would only add noise.
     """
-    print(run_cli())
+    result = run_cli()
+    if result is not None:
+        print(result)
 
 
 def run_cli():
@@ -170,6 +175,9 @@ def run_cli():
     out_file = args.outFile
     try:
         if file is not None:
+            if not os.path.exists(file):
+                print(f"{file} does not exist", file=sys.stderr)
+                return None
             return file_runner(file, "json")
         return inputfile_runner(inputfile, out_file)
     except NotSupportedExtension as e:
